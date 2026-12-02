@@ -33,7 +33,7 @@ import kg_output as draw  # noqa: E402
 import kg_output as output  # noqa: E402
 import kg_text as cues  # noqa: E402
 
-VERSION = "2.4.0"
+VERSION = "2.5.0"
 STATE = "state.json"
 PRE_START = 45
 LABELS = "ABCDEFGHJKLMNPQRSTUVWXYZ"
@@ -53,13 +53,25 @@ FORMAT = """  E type: subject | relation | type: object | REF | conditions      
         | path <a> -> <b> | type <type,type> | shared | conflicts | search <words>"""
 
 
-WRITE_NOW = ("NOW write %s : at most 10 lines, mostly E lines, for the main things this part states and the task "
-             "needs (results with their values, comparisons, effects, methods and materials used, conditions). "
+WRITE_NOW = ("NOW write %s : at most 14 lines, mostly E lines, for the main things this part states and the task "
+             "needs (results with their values, comparisons, effects, methods, instruments, materials, datasets and "
+             "accession numbers used, conditions). "
              "A line is worth writing only when (1) the cited sentence itself contains both names, or their "
              "numbers, as written on the line, (2) it states this relation in this direction about these two "
              "things, and (3) it does not call the difference not significant. Fewer sure lines are better than "
              "more doubtful ones. Cite the sentence's reference and do not copy quotes; use one name per object "
              "throughout. Write the file directly, without drafting it in your thinking.")
+SKELETON = (" This is the first part of paper %s: start with its study skeleton, one line each where this text "
+            "names it: what was studied or made (sample, cohort or dataset), the treatment, exposure or "
+            "intervention (material or method), the comparison or control (sample), the main measured outcomes "
+            "(metric) and the design or setting (method or condition). Up to 14 lines for this part.")
+
+
+def write_now(path, part_name):
+    text = WRITE_NOW % path
+    if part_name.endswith("-1"):
+        text += SKELETON % part_name.split("-")[0]
+    return text
 
 
 def save_json(path, obj):
@@ -238,7 +250,7 @@ def cmd_start(a):
               "paragraph ids, refuses what has no evidence, and prints the next part or the next action. Follow "
               "it until it prints DONE. Do not read the scripts; everything needed is printed here.",
               "", "FIRST PART %s. Its text:" % first["name"], "-----", part_text(first), "-----",
-              WRITE_NOW % os.path.join(kg_dir, first["name"] + ".txt") + " Then run next."]
+              write_now(os.path.join(kg_dir, first["name"] + ".txt"), first["name"]) + " Then run next."]
     print("\n".join(L))
 
 
@@ -249,6 +261,33 @@ def load_papers(work, state):
         if data:
             papers.append(B.Paper(data, p["label"]))
     return papers
+
+
+def inconsistency_hints(papers, limit=6):
+    """Places where one paper may disagree with itself: two large numbers one digit apart, or a name and the same
+    name with one or two more characters (C57BL/6 and C57BL/6J). Hints for the agent to check, not conflicts."""
+    hints = []
+    for p in papers:
+        nums, names = {}, {}
+        for pid in p.pids:
+            text = p.text[pid]
+            for m in re.finditer(r"(?<![\d.,])\d{1,3}(?:,\d{3})+(?![\d,])|(?<![\d.,])\d{5,}(?![\d.,])", text):
+                nums.setdefault(m.group(0).replace(",", ""), set()).add(pid)
+            for m in re.finditer(r"\b[A-Za-z]+\d[\w/\-]*\b", text):
+                names.setdefault(m.group(0), set()).add(pid)
+        keys = sorted(nums)
+        for i, a in enumerate(keys):
+            for b in keys[i + 1:]:
+                if len(a) == len(b) and sum(x != y for x, y in zip(a, b)) == 1 and int(a) > 1000:
+                    hints.append("%s: %s (%s) vs %s (%s)" % (p.label, a, ", ".join(sorted(nums[a]))[:40], b,
+                                                             ", ".join(sorted(nums[b]))[:40]))
+        for a in sorted(names):
+            for b in names:
+                if b != a and b.startswith(a) and 0 < len(b) - len(a) <= 2 and b[len(a):].isalpha() and \
+                        not b[len(a):].lower() in ("s", "es"):
+                    hints.append("%s: %s (%s) vs %s (%s)" % (p.label, a, ", ".join(sorted(names[a]))[:40], b,
+                                                             ", ".join(sorted(names[b]))[:40]))
+    return hints[:limit]
 
 
 def cross_hints(graph, papers, limit=10):
@@ -537,9 +576,9 @@ def run_build(work, quiet=False):
                     os.path.join(work, "kg", part["name"] + ".txt")))
                 break  # one part at a time
     for p in papers:
-        if p.sid not in seeded and per_paper[p.sid] < 12:
+        if p.sid not in seeded and per_paper[p.sid] < 15:
             todo.append("paper %s has %d relations: add E lines for its main results, comparisons and conditions "
-                        "(aim at 12 to 25 per paper)" % (p.label, per_paper[p.sid]))
+                        "(aim at 15 to 35 per paper, methods and datasets included)" % (p.label, per_paper[p.sid]))
     cited = {(v["source_id"], v["paragraph_id"]) for x in graph["nodes"] + graph["edges"] for v in x["evidence"]}
     rows = [(p, pid) for p in papers if p.sid not in seeded for pid in p.pids
             if re.search(r"tab", pid, re.I) and re.search(r"\d", p.text[pid]) and (p.sid, pid) not in cited]
@@ -569,6 +608,7 @@ def run_build(work, quiet=False):
         "metrics": [n["name"][:40] for n in graph["nodes"] if n["type"] in ("metric", "result")
                     and n["origin"] != "script"],
         "orphans": [n["name"][:30] for n in orphans], "cross_hints": cross_hints(graph, papers),
+        "inconsistency_hints": inconsistency_hints(papers),
         "names": {p.label: [n["name"] for n in graph["nodes"] if n["papers"] == [p.sid] and n["origin"] != "script"
                             and n["type"] in ("sample", "material", "method", "metric", "instrument", "task",
                                               "dataset", "concept")] for p in papers},
@@ -687,7 +727,7 @@ def next_step(work):
         if names:
             L.append("Names already in the graph for paper %s (use the same name for the same thing; a new name "
                      "only for a new thing): %s" % (label, "; ".join(n[:48] for n in names[:28])))
-        L.append(WRITE_NOW % os.path.join(kg_dir, part["name"] + ".txt") + " Then run next again.")
+        L.append(write_now(os.path.join(kg_dir, part["name"] + ".txt"), part["name"]) + " Then run next again.")
         if pace > 105:
             L.append("Time is tight (%d s per part so far): write at most 8 lines, the most important relations "
                      "only." % pace)
@@ -713,10 +753,14 @@ def next_step(work):
               "(copy the lines you judge to be the same thing; the script merges them with a logged basis):"] + \
              (["      " + h for h in d["cross_hints"]] or ["      (none found)"]) + [
               "  - C lines: statements that conflict or do not agree, inside one paper or between papers "
-              "(different values for the same thing, a claim and its limitation), each with the two sentences "
-              "that disagree.",
+              "(different values for the same thing, a claim and its limitation, an abstract that says more than "
+              "the results), each with the two sentences that disagree. Only real disagreements: two studies "
+              "with different designs are not a conflict.",
+              "    places to check inside one paper (write a C line only if the two really disagree): %s"
+              % ("; ".join(d["inconsistency_hints"]) or "none found"),
               "  - X lines: what the task asks about but a paper does not report (say where you looked).",
-              "  - at least 3 Q lines: question | query | answer with (REF) references. Take the questions from "
+              "  - at least 3 Q lines: question | query | answer with (REF) references, question and answer written in "
+              "Chinese (names, numbers and units as in the paper). Take the questions from "
               "the task; if it lists none, ask about the key results and conditions of each paper, the shared "
               "and the look-alike concepts, and the comparative or causal claims. Every number in an answer "
               "must stand in a sentence the answer cites; say only what the cited sentences say.",
@@ -759,7 +803,7 @@ def next_step(work):
         if names:
             L.append("Names already in the graph for paper %s (use the same name for the same thing): %s" % (
                 label, "; ".join(n[:48] for n in names[:28])))
-        L.append(WRITE_NOW % os.path.join(kg_dir, part["name"] + ".txt") + " Write at most 8 lines, the most "
+        L.append(write_now(os.path.join(kg_dir, part["name"] + ".txt"), part["name"]) + " Write at most 8 lines, the most "
                  "important relations only; the queries are run again by the script. Then run next again.")
     else:
         todo = d["todo"] if not late and not state.get("todo_shown") and elapsed < 600 else []
