@@ -239,7 +239,7 @@ class Paper:
     def __init__(self, p, label):
         self.sid, self.label = p["source_id"], label
         self.meta = {k: p.get(k) for k in ("source_id", "role", "doi", "title", "authors", "license", "file",
-                                           "manifest_hash", "publisher_xml")}
+                                           "manifest_hash", "hash_check", "publisher_xml")}
         self.pids = [x["paragraph_id"] for x in p["paragraphs"]]
         self.text = {x["paragraph_id"]: x["text"] for x in p["paragraphs"]}
         self.section = {x["paragraph_id"]: x.get("section") or "" for x in p["paragraphs"]}
@@ -606,6 +606,10 @@ class Builder:
         sent = paper.text[ev["paragraph_id"]][s:e]
         attribution = "cited" if ("cited" in it.get("flags", ())) or cues.attribution_of(
             sent, paper.section.get(ev["paragraph_id"], ""), "") == "cited" else "author"
+        if typ == "researcher" and not re.search(r"[A-Z]", name) and "et al" not in name.lower():
+            self.repairs.append({"at": it.get("at"), "item": name,
+                                 "repair": "type researcher changed to concept: '%s' names no person or group" % name})
+            typ = node["type"] = "concept"
         key = self.node_key(typ, name, paper.sid)
         mention = {"source_id": paper.sid, "paragraph_id": ev["paragraph_id"], "quote": ev["quote"],
                    "attribution": attribution}
@@ -1921,6 +1925,10 @@ def run_queries(graph, q_items, builder):
                     checks.append("the answer speaks of '%s' as shared, but the graph keeps the two papers' '%s' "
                                   "apart (one common word, no stated basis): write  M same | %s | %s | basis  or "
                                   "say that they are kept apart" % (k["a"], k["a"], k["a"], k["b"]))
+        if answer and not graph["merged"] and re.search(
+                r"(?i)\bshared?\b|\bboth papers\b|\bin common\b|共享|共同使用|两篇都|两篇均", answer):
+            checks.append("the answer speaks of a concept shared by the papers, but the graph has no merge record: "
+                          "write  M same | name in one paper | name in the other | basis  for it, or drop the claim")
         per_paper = {s: sum(1 for e in edges if e["source_id"] == s) for s in sids}
         in_result = {e["source_id"] for e in edges} | {s for n in nodes for s in n["papers"]}
         absent = sorted({c["source_id"] for c in cited} - in_result)

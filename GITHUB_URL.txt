@@ -1,2 +1,2 @@
-https://github.com/yourhoneypomelo-cell/literature-kg-skill
+https://github.com/yourhoneypomelo-cell/literature-kg-skill/tree/v2.5.0-short
 SKILL.md
