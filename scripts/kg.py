@@ -33,7 +33,7 @@ import kg_output as draw  # noqa: E402
 import kg_output as output  # noqa: E402
 import kg_text as cues  # noqa: E402
 
-VERSION = "2.3.0"
+VERSION = "2.4.0"
 STATE = "state.json"
 PRE_START = 45
 LABELS = "ABCDEFGHJKLMNPQRSTUVWXYZ"
@@ -391,6 +391,19 @@ def run_build(work, quiet=False):
         limits.append("%d candidate lines were not accepted because the paper text did not support them; they "
                       "are not in the graph and are listed with reasons in refused_lines.json"
                       % len(graph["rejected"]))
+    by_agent = {(v["source_id"], v["paragraph_id"]) for x in graph["nodes"] + graph["edges"] for v in x["evidence"]
+                if x.get("origin") != "script"}
+    written = {os.path.splitext(f["file"])[0].lower() for f in files}
+    unread = ["%s (%s)" % (part["name"], "; ".join(part["sections"])[:60]) for meta, p in
+              zip(state.get("papers") or [], papers) for part in meta.get("parts") or []
+              if part["name"].lower() not in written and not any((p.sid, pid) in by_agent for pid in part["pids"])]
+    if unread:
+        limits.append("parts of the papers the agent did not read in this run (time budget); their paragraphs "
+                      "have no extracted relations: %s" % "; ".join(unread))
+        if papers and not seeded and st == "success":
+            st = "partial"
+            reasons.append("%d part(s) of the papers were not read: %s" % (len(unread), ", ".join(
+                u.split(" (")[0] for u in unread)))
     status = {"state": st, "reasons": reasons, "limits": limits,
               "summary": "%d papers covered (%s relations); %d nodes and %d edges, each with a verbatim quote; "
                          "%d queries executed, %d with evidence" % (
@@ -527,6 +540,13 @@ def run_build(work, quiet=False):
         if p.sid not in seeded and per_paper[p.sid] < 12:
             todo.append("paper %s has %d relations: add E lines for its main results, comparisons and conditions "
                         "(aim at 12 to 25 per paper)" % (p.label, per_paper[p.sid]))
+    cited = {(v["source_id"], v["paragraph_id"]) for x in graph["nodes"] + graph["edges"] for v in x["evidence"]}
+    rows = [(p, pid) for p in papers if p.sid not in seeded for pid in p.pids
+            if re.search(r"tab", pid, re.I) and re.search(r"\d", p.text[pid]) and (p.sid, pid) not in cited]
+    if len(rows) >= 2:
+        todo.append("%d table rows with values are cited by no line (e.g. %s): add result lines for the key rows, "
+                    "one result per sample and metric, linked to the sample" % (
+                        len(rows), ", ".join("%s:%s" % (p.label, pid) for p, pid in rows[:4])))
     if len(papers) > 1 and not any(m.get("decided_by") == "agent" for m in graph["merged"] + graph["kept_separate"]):
         todo.append("write M lines: which look-alike names across papers are the same concept (with basis) and "
                     "which must stay apart")
@@ -571,7 +591,13 @@ def run_build(work, quiet=False):
                    for v in e["evidence"][1:]) else
             " (!the sentence has a negation: add | negated if the relation itself is denied)"
             if not e["negated"] and cues.NEGATION.search(re.sub(r"(?i)\bnot only\b", " ",
-                                                                e["evidence"][0]["quote"])) else "",
+                                                                e["evidence"][0]["quote"])) else
+            " (!the sentence adds the subject to something else: the subject may be that combination, "
+            "e.g. Y/X or X-modified Y)"
+            if e.get("predicate_class") in ("improves", "reduces", "outperforms", "causes") and re.search(
+                r"(?i)\b(?:incorporat\w*|inclusion|addition|adding|introduc\w*|dop\w*|blend\w*|modif\w*)\b[^.;]{0,40}"
+                r"\b(?:of|with)\s+" + re.escape(e["subject_name"].split(" (")[0][:30]) + r"\b[^.;]{0,30}\b(?:into|in|to|onto)\b",
+                e["evidence"][0]["quote"]) else "",
             e["evidence"][0]["quote"][:240]) for e in graph["edges"] if not e.get("derived")][:70]}
     if quiet:
         return summary
@@ -638,8 +664,9 @@ def next_step(work):
     pending = [part for part in order if part["name"].lower() not in have and not d["covered"].get(part["name"])]
     done_parts = len(order) - len(pending)
     pace = elapsed / float(max(1, done_parts))            # seconds this agent needs per part so far
-    reserve = max(170.0, 1.8 * pace)                      # for the query file and the closing answer
-    late = elapsed > 560 or (done_parts >= 1 and 900 - elapsed - reserve < pace)
+    reserve = max(170.0, min(1.8 * pace, 300.0))          # for the query file and the closing answer
+    # one part says little about the pace: it carries the start-up and any slow model call
+    late = elapsed > 560 or (done_parts >= 2 and 900 - elapsed - reserve < pace)
     seen = set(state.get("refusals_shown") or [])
     fresh = [r for r in d["rejected"] if "%s|%s" % (r.get("at"), r["item"]) not in seen]
     if fresh:
@@ -723,6 +750,17 @@ def next_step(work):
                      % ", ".join(d["orphans"][:8]))
         L.append("NOW make these corrections in one pass (skip what is right; do not rewrite lines the script "
                  "left out), then run next again.")
+    elif pending and 900 - elapsed > max(200.0, min(pace, 240.0) + 120.0):
+        part = pending[0]
+        label = part["name"].split("-")[0]
+        L += ["", "TIME ALLOWS A SKIPPED PART: %s (%d more skipped after it; %d s left). Its text:" % (
+            part["name"], len(pending) - 1, 900 - elapsed), "-----", part_text(part), "-----"]
+        names = d["names"].get(label) or []
+        if names:
+            L.append("Names already in the graph for paper %s (use the same name for the same thing): %s" % (
+                label, "; ".join(n[:48] for n in names[:28])))
+        L.append(WRITE_NOW % os.path.join(kg_dir, part["name"] + ".txt") + " Write at most 8 lines, the most "
+                 "important relations only; the queries are run again by the script. Then run next again.")
     else:
         todo = d["todo"] if not late and not state.get("todo_shown") and elapsed < 600 else []
         if todo:

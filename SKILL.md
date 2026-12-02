@@ -59,7 +59,7 @@ Q Which treatment gives the highest PCE in each paper? | compare power conversio
 - 原文没写的内容用 `X` 行记录并写明查过哪里，不要猜；同一篇内或两篇之间说法不一致的地方用 `C` 行记录，引用互相不一致的那两句，两边都保留。
 - 根 DOI、标题、作者只属于第一篇论文；同一篇的多种文件格式只算一篇；段落号是材料自带的编号，不是 PDF 页码。
 - 查询要对应任务要求；任务没有列出问题时，自己设计至少 3 个：各篇关键结果及条件、跨篇共享与不得合并的概念、比较或因果关系。回答只说所引句子说了的内容：每个数字都要在所引的句子里（或由其中两个数算得）；找不到出处的句子脚本会从回答中删去并记录。跨篇并列数值时写明不可直接比较。
-- 覆盖每篇的关键结果、比较、所用方法和条件（每篇约 12–25 条关系），让每个重要实体至少连着一条边。原句说差异不显著（如 P>0.05、no significant difference）时，不要写成 improves、reduces 或 outperforms；用 compared_with，或在 X 行里记为未见显著差异。
+- 覆盖每篇的关键结果、比较、所用方法和条件（每篇约 12–25 条关系），让每个重要实体至少连着一条边。表格行里的关键数值也写成 result（一个样品、一个指标一条），连到对应的样品。原句说差异不显著（如 P>0.05、no significant difference）时，不要写成 improves、reduces 或 outperforms；用 compared_with，或在 X 行里记为未见显著差异。
 
 ## next 和 build 做的核对
 

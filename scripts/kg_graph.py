@@ -571,6 +571,14 @@ class Builder:
             self.repairs.append({"at": it.get("at"), "item": name,
                                  "repair": "%d alias(es) left out: not written in %s" % (len(gone), paper.label)})
             node["aliases"] = written
+        if node.get("type") in ("sample", "dataset", "condition"):
+            # "SP group | Control group" are two arms of one study, never two names of one arm
+            other_arm = [a for a in node["aliases"] if self._distinct_arms(name, a, paper)]
+            if other_arm:
+                self.repairs.append({"at": it.get("at"), "item": name,
+                                     "repair": "alias(es) %s left out: a different group or sample of %s, not "
+                                               "another name of %s" % ("; ".join(other_arm), paper.label, name)})
+                node["aliases"] = [a for a in node["aliases"] if a not in other_arm]
         how = mentioned(node, ev["quote"])
         if not how:
             span = self._best_sentence(paper, pid, [node])
@@ -665,6 +673,51 @@ class Builder:
         return hit[0] if hit else None
 
     # ---- edges --------------------------------------------------------------------------------------------
+    def _distinct_arms(self, x, y, paper):
+        """True when two names of one paper are different groups or samples: one is a control and the other is
+        not, or a sentence names both as the two sides of a comparison."""
+        ctrl = re.compile(r"(?i)\b(?:control|untreated|pristine|blank|vehicle|placebo|sham|naive|baseline|"
+                          r"reference|wild[- ]?type|unvaccinated|unexposed)\b")
+        if bool(ctrl.search(x)) != bool(ctrl.search(y)):
+            return True
+        if norm_key(x) == norm_key(y) or is_abbreviation(x) or is_abbreviation(y):
+            return False
+        px, py = {"name": x, "aliases": [], "type": "sample"}, {"name": y, "aliases": [], "type": "sample"}
+        for pid in paper.pids:
+            text = paper.text[pid]
+            if not (mentioned(px, text) and mentioned(py, text)):
+                continue
+            for s, e in cues.sentences(text):
+                sent = text[s:e]
+                if mentioned(px, sent) and mentioned(py, sent) and re.search(
+                        r"(?i)\bthan\b|\bversus\b|\bvs\.?|compared (?:to|with)|relative to|\bwhereas\b|\bwhile\b",
+                        sent):
+                    return True
+        return False
+
+    @staticmethod
+    def _than_side(pred, cls, ends, sent):
+        """Why a comparison edge runs against its sentence, or None. In "X is higher in A than in B" the group
+        after "than" is the lower side: an edge "X higher_in B" or "B outperforms A" is reversed."""
+        in_group = re.match(r"(?i)^(?:higher|lower|greater|larger|smaller|more|less|increased|decreased|elevated|"
+                            r"reduced|enriched|depleted|abundant)_in$", pred)
+        if cls != "outperforms" and not in_group:
+            return None
+        m = re.search(r"(?i)\bthan\s+(.{0,80})", sent)
+        if not m:
+            return None
+        tail = m.group(1)
+        head = sent[:m.start()]
+        subj, obj = ends[0], ends[1]
+        if in_group and mentioned(obj, tail) and not mentioned(obj, head):
+            return "the sentence names '%s' after 'than', as the side it is compared against; '%s' %s '%s' " \
+                   "reverses it: name the group the sentence puts first" % (obj["name"], subj["name"], pred,
+                                                                            obj["name"])
+        if cls == "outperforms" and mentioned(subj, tail) and not mentioned(subj, head) and mentioned(obj, head):
+            return "the sentence puts '%s' after 'than' (the weaker side) and '%s' before it; the ranking is " \
+                   "reversed: the subject of outperforms is the better one" % (subj["name"], obj["name"])
+        return None
+
     def add_edge(self, it):
         paper, _ = self.split_ref(it["ref"])
         ends = []
@@ -789,6 +842,9 @@ class Builder:
                                    "improves, or cite the sentence that states the reduction" % up.group(0))
         if cls == "outperforms" and not re.search(COMPARE_CUES, sent, re.I):
             pred, cls = "compared_with", "compared_with"   # no ranking word in the sentence: not a ranking
+        reversed_side = self._than_side(pred, cls, ends, sent)
+        if reversed_side:
+            return self.reject(it, reversed_side)
         flags = set(it.get("flags") or ())
         section = paper.section.get(ev["paragraph_id"], "")
         attribution = "cited" if "cited" in flags or cues.attribution_of(sent, section, "") == "cited" else "author"
@@ -990,6 +1046,14 @@ class Builder:
                     continue
                 if set(a["papers"]) & set(b["papers"]):
                     # two names of one thing inside one paper: one node, the other name becomes an alias
+                    shared = self.by_label[sorted(set(a["papers"]) & set(b["papers"]))[0].lower()]
+                    if "instance" in (a["scope"], b["scope"]) and self._distinct_arms(a["name"], b["name"], shared):
+                        self._separate(a, b, "two different groups or samples of one paper (a control and a "
+                                             "treated arm, or two arms named side by side in a comparison); agent "
+                                             "note: %s" % it["basis"], "rule")
+                        self.notes.append("M same %s / %s not merged: different arms of one paper" % (
+                            a["name"][:30], b["name"][:30]))
+                        continue
                     if a["type"] != b["type"] and "concept" not in (a["type"], b["type"]):
                         self.notes.append("M same %s / %s: different entity types (%s, %s) in one paper; kept as "
                                           "two nodes" % (a["name"][:30], b["name"][:30], a["type"], b["type"]))
@@ -1636,8 +1700,16 @@ def parse_spec(spec):
 
 
 def edge_view(e):
-    return {k: e[k] for k in ("id", "subject", "subject_name", "predicate", "object", "object_name", "source_id",
-                              "conditions", "attribution", "negated", "evidence_strength", "evidence")}
+    """An edge inside a query result: its first quote only; the full edge with all quotes is in the graph."""
+    view = {k: e[k] for k in ("id", "subject", "subject_name", "predicate", "object", "object_name", "source_id",
+                              "attribution", "negated", "evidence_strength")}
+    if e.get("conditions"):
+        view["conditions"] = e["conditions"]
+    view["evidence"] = [{k: v for k, v in x.items() if k in ("source_id", "paragraph_id", "quote")}
+                        for x in e["evidence"][:1]]
+    if len(e["evidence"]) > 1:
+        view["more_quotes_in_graph"] = len(e["evidence"]) - 1
+    return view
 
 
 def node_view(n):

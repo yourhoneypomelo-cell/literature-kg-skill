@@ -13,7 +13,7 @@
 | `edges` | `id`（E0001…）、`subject`、`predicate`、`object` 及名称、`source_id`、`conditions`、`attribution`（author、cited 或 background）、`hedged`、`negated`、`evidence_strength`、`evidence[]`；可能有 `value`（关系涉及的数值结果）、`statement_type`（引言背景或设计意图）、`derived`（脚本按规则补的 `value_of` 边） |
 | `alignment` | `policy`、`merged[]`（`node_id`、`names`、`papers`、`basis[]`、`decided_by`、每篇一条证据）、`kept_separate[]`（`a`、`b`、`reason`、`decided_by`、两边的证据、互查词频）、`names_joined_inside_one_paper[]`（同一篇里并成一个节点的两个名称及依据） |
 | `conflicts` | 类型、描述、证据（互相不一致的句子）、是否同篇、处置方式（两边都保留） |
-| `queries` | `id`、`question`、`kind`、`params`、`status`、`answer`、`answer_source`、`cited_paragraphs`、`answer_evidence[]`（回答所引的每个句子）、`checks`、`result.nodes`、`result.edges`（含证据）、`edges_per_paper`、`undetermined`、`notes`；有句子因数字无出处被舍弃时另有 `answer_edits` |
+| `queries` | `id`、`question`、`kind`、`params`、`status`、`answer`、`answer_source`、`cited_paragraphs`、`answer_evidence[]`（回答所引的每个句子）、`checks`、`result.nodes`、`result.edges`（每条边带第一条短引；全部短引在图谱的边里，`more_quotes_in_graph` 给出其余条数）、`edges_per_paper`、`undetermined`、`notes`；有句子因数字无出处被舍弃时另有 `answer_edits` |
 | `uncertainty` | 定位方式说明、`not_reported`（含查过的位置和原句）、`undetermined`、`weaker_evidence`、`conflicts`、`refused_lines`（脚本未接受的候选行的数量和原因分类，均不在图中；逐行清单在 `refused_lines.json`）、`not_available` |
 | `change_log` | 每次 build：新增节点的编号范围、退役节点及去向、增删的边数、新加入的论文、构建后的总数；已有 id 不变 |
 | `verification` | build 的 9 项核对，每项 `passed` 与计数；`quotes_checked`、`quotes_verbatim`；`citations_re_anchored_by_script` |

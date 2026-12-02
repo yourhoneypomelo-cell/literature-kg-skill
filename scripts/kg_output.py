@@ -298,6 +298,65 @@ def sections(state, graph, queries, status, builder):
             "runtime": state.get("runtime") or {}}
 
 
+def overview(sec, graph, queries, status, builder, state):
+    """A short reading of the whole result, placed right after the status; every figure is counted here."""
+    per = sec["summary"]["per_paper"]
+    runtime = state.get("runtime") or {}
+    return {
+        "note": "summary of this file; the full graph, every quote and every check follow below",
+        "papers": [{"source_id": p.sid, "label": p.label, "title": (p.meta.get("title") or "")[:140],
+                    "nodes": per[p.sid]["nodes"], "edges": per[p.sid]["edges"]} for p in builder.papers],
+        "graph": {"nodes": len(graph["nodes"]), "edges": len(graph["edges"]),
+                  "relation_types": sec["summary"]["relation_types"]},
+        "evidence": {"quotes": len(sec["evidence"]),
+                     "quote_rule": "each quote is a whole sentence of the cited paragraph, taken from the paper by "
+                                   "the script, so it is verbatim by construction",
+                     "lines_refused_by_the_script": len(graph["rejected"])},
+        "alignment": {
+            "merged": ["%s (%s): %s" % (" = ".join(m["names"]), ", ".join(m["papers"]), (m["basis"] or [""])[0][:120])
+                       for m in graph["merged"]][:8],
+            "kept_apart": ["%s / %s: %s" % (k["a"], k["b"], k["reason"][:120]) for k in graph["kept_separate"]][:8],
+            "counts": {"merged": len(graph["merged"]), "kept_apart": len(graph["kept_separate"])}},
+        "conflicts": len(graph["conflicts"]), "not_reported": len(graph["not_reported"]),
+        "queries": [{"id": q["id"], "question": q.get("question"), "status": q.get("status"),
+                     "answer": (q.get("answer") or "")[:300]} for q in queries],
+        "effort": {"seconds_since_start": runtime.get("elapsed_s"), "builds": runtime.get("builds")},
+        "limits": (status.get("limits") or [])[:6]}
+
+
+def exception_checks(state, graph, queries, status, builder):
+    """The situations the challenge names under exception handling: what was checked and what was found."""
+    errors = state.get("input_errors") or []
+    skipped = state.get("skipped_files") or []
+    empty = [p.sid for p in builder.papers if not p.pids]
+    by_rule = [k for k in graph["kept_separate"] if k.get("decided_by") == "rule"]
+    open_q = [q["id"] for q in queries if q.get("status") in ("no_result", "undetermined", "not_reported")]
+    budget = [x for x in (status.get("limits") or []) if re.search(r"time|request|budget|skipp", str(x), re.I)]
+    row = lambda what, found, handling, **more: dict({"situation": what, "found": found,  # noqa: E731
+                                                       "handling": handling}, **more)
+    return [
+        row("input file missing or unreadable", bool(errors),
+            "named in run_status and limits; the result stays partial or failed" if errors
+            else "every input file named by the case was read", details=errors[:5], files_not_used=skipped[:10]),
+        row("paper text not extractable (for example a PDF without a text layer)", bool(empty),
+            "that paper is reported without graph content" if empty else
+            "every paper gave paragraph text (%s)" % ", ".join("%s: %d paragraphs" % (p.sid, len(p.pids))
+                                                                 for p in builder.papers), papers=empty),
+        row("same or similar name for different objects across papers", bool(by_rule),
+            "kept apart with the reason and a quote from each paper (alignment kept_separate)", count=len(by_rule)),
+        row("conflicting evidence inside or between papers", bool(graph["conflicts"]),
+            "both statements kept with their quotes; nothing is pooled into one value (conflicts)",
+            count=len(graph["conflicts"])),
+        row("query without result in the graph", bool(open_q),
+            "status no_result, undetermined or not_reported; no answer from memory", queries=open_q),
+        row("line without support in the paper text", bool(graph["rejected"]),
+            "refused, not in the graph; listed with its reason in refused_lines.json", count=len(graph["rejected"])),
+        row("time or request budget", bool(budget),
+            "remaining parts skipped and named; the saved result says what is missing" if budget
+            else "finished inside the budget", limits=budget[:3]),
+    ]
+
+
 def assemble(state, graph, queries, status, builder, artifacts, method, extra):
     """result.json: case_id, status, every contract field in contract order, then the skill's own sections that
     no contract field already holds."""
@@ -307,7 +366,9 @@ def assemble(state, graph, queries, status, builder, artifacts, method, extra):
     status_field = next((f for f in fields if route(f["name"]) == "status"), None)
     sec["status"] = status_word(status["state"], status_field)
     result = {"case_id": sec["case_id"], "status": sec["status"],
-              "status_reason": "; ".join(status["reasons"]) or status.get("summary") or "all checks passed"}
+              "status_reason": "; ".join(status["reasons"]) or status.get("summary") or "all checks passed",
+              "overview": overview(sec, graph, queries, status, builder, state)}
+    sec["exception_checks"] = exception_checks(state, graph, queries, status, builder)
     mapping, unmapped, refused = {}, [], []
     extra = dict(extra or {})
     for f in fields:
@@ -331,7 +392,7 @@ def assemble(state, graph, queries, status, builder, artifacts, method, extra):
             result[k] = v
     held = set(mapping.values())
     for key in ("run_status", "sources", "knowledge_graph", "alignment", "conflicts", "queries", "uncertainty",
-                "change_log", "artifacts", "method"):
+                "exception_checks", "change_log", "artifacts", "method"):
         covered = key in held or (key == "knowledge_graph" and {"nodes", "edges"} <= held) or \
             (key == "alignment" and {"merged", "kept_separate"} <= held)
         if key not in result and not covered:
@@ -342,6 +403,12 @@ def assemble(state, graph, queries, status, builder, artifacts, method, extra):
         if not inside:
             result[part if part not in result else "graph_" + part] = sec[part]
     result["verification"] = verify(graph, builder, queries, fields, result)
+    checks = result["verification"].get("checks") or []
+    result["overview"]["verification"] = {
+        "all_passed": result["verification"].get("all_passed"),
+        "checks_passed": "%d of %d" % (sum(1 for c in checks if c.get("passed")), len(checks)),
+        "failed": [c.get("check") for c in checks if not c.get("passed")],
+        "where": "verification at the end of this file lists every check with its figures"}
     result["contract_mapping"] = mapping
     return result, unmapped, refused
 

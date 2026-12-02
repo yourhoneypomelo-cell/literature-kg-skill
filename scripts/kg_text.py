@@ -251,6 +251,9 @@ def sentences(text):
         # "Chavan et al. [59] achieved ..." and "Fig. 2 shows" are one sentence, not two
         if _NO_BREAK.search(text[max(pos, m.start() - 10):m.start()]) or m.start() - pos < 12:
             continue
+        head = text[pos:m.start()]
+        if head.count("(") > head.count(")") or head.count("[") > head.count("]"):
+            continue  # "(CB: -4.4 eV; VB: -8.4 eV)" stays inside its sentence
         spans.append((pos, m.start()))
         pos = m.end()
     spans.append((pos, len(text)))
