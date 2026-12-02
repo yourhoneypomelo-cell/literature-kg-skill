@@ -749,10 +749,15 @@ def load_corpus(input_dir, case=None):
             h = find_key(e, ("sha256", "hash", "source_hash", "checksum"))
             if h:
                 meta["manifest_hash"] = h
+        listed, actual = str(meta.get("manifest_hash") or "").lower(), (item["info"] or {}).get("sha256")
+        check = None if not listed or not actual else (
+            "sha256 of %s matches the corpus manifest" % item["name"] if listed.endswith(str(actual)) or
+            str(actual).startswith(listed) else "sha256 of %s differs from the corpus manifest (manifest %s, file "
+                                                "%s)" % (item["name"], listed[:16], str(actual)[:16]))
         papers.append({"source_id": str(sid), "role": item["role"], "file": item["name"],
                        "doi": meta.get("doi"), "title": meta.get("title"),
                        "authors": meta.get("authors", []), "license": meta.get("license"),
-                       "manifest_hash": meta.get("manifest_hash"), "file_info": item["info"],
+                       "manifest_hash": meta.get("manifest_hash"), "hash_check": check, "file_info": item["info"],
                        "alternate_files": [], "paragraphs": item["paras"]})
 
     for agg in aggregates:
