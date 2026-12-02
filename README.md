@@ -87,6 +87,7 @@ references/result-fields.md   result.json 各字段说明
 references/schema.json   节点、边、合并、不合并、冲突、查询记录的 JSON Schema（graph/graph.json 可直接校验）
 references/query-templates.md 查询语法与常用科研问题的查询模板
 references/annotation-notes.md 标注经验：实体、关系、跨篇对齐和证据的常见错误与判断方法
+references/evaluation.md 同输入对照：基础 Agent 与本 Skill 的客观结果、评审发现和边界
 examples/                一个可运行的两篇论文示例及输出节选
 ```
 
@@ -111,7 +112,7 @@ python3 scripts/kg.py check --work /tmp/kg-work --strict
 
 ## 依赖、版本与维护
 
-- 版本 2.4.0（`scripts/kg.py` 中的 `VERSION`，也写入每份 `result.json` 的 `method.version`）。
+- 版本 2.5.0（`scripts/kg.py` 中的 `VERSION`，也写入每份 `result.json` 的 `method.version`）。
 - 运行只需 Python 3.8 及以上的标准库，无需安装任何包，不联网。
 - 可选：有 `pdftotext` 时用它读 PDF 文本层；有 cairosvg、`rsvg-convert`、inkscape 或 ImageMagick 时用它们把 graph.svg 转成 PNG，否则用内置的纯 Python 渲染。缺少它们不影响图谱和 `result.json`。
 - 2.3.0 把脚本整理为 5 个平铺文件（行为与 2.2.0 相同），并把两篇中措辞相同的样品、数据集、条件记为“不合并”。2.2.0 起，Agent 写的跨篇合并若是宽窄不同的词（如 enhanced crystallinity 与 crystallinity），或与本篇已有的同名节点矛盾，脚本会拒绝合并并记录原因。

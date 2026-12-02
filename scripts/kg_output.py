@@ -241,6 +241,10 @@ def sections(state, graph, queries, status, builder):
                                    "text); root DOI, title and authors of case.json belong to the first paper only",
                   "locator_note": LOCATOR_NOTE if p.locator_type != "pdf_page" else "page.block locators from the "
                                                                                     "PDF text layer"})
+        if m.get("publisher_xml"):
+            m["formats_note"] = "%s is the publisher XML of this same paper, used only to check linearized " \
+                                "formulas; it is one source, not a second paper and not cross-paper evidence" \
+                                % m["publisher_xml"]
         sources.append({k: v for k, v in m.items() if v not in (None, [], "")})
     weak = [{"edge": e["id"], "evidence_strength": e["evidence_strength"], "attribution": e["attribution"],
              "why": "the sentence reports another work, not the authors' own finding" if e["attribution"] == "cited"
@@ -338,6 +342,10 @@ def exception_checks(state, graph, queries, status, builder):
         row("input file missing or unreadable", bool(errors),
             "named in run_status and limits; the result stays partial or failed" if errors
             else "every input file named by the case was read", details=errors[:5], files_not_used=skipped[:10]),
+        row("input file differs from the hash in the corpus manifest",
+            any("differs" in str(p.meta.get("hash_check") or "") for p in builder.papers),
+            "; ".join(str(p.meta.get("hash_check")) for p in builder.papers if p.meta.get("hash_check")) or
+            "the manifest lists no file hash"),
         row("paper text not extractable (for example a PDF without a text layer)", bool(empty),
             "that paper is reported without graph content" if empty else
             "every paper gave paragraph text (%s)" % ", ".join("%s: %d paragraphs" % (p.sid, len(p.pids))
