@@ -8,7 +8,7 @@
 | --- | --- |
 | `status` | success、partial 或 failed；契约列出了自己的状态词时用契约的词 |
 | `run_status` | `state`、`reasons`（为什么不是 success）、`limits`、`manual_takeover`（人工接管位置） |
-| `sources` | 每篇：`source_id`、`label`、DOI、标题、作者、许可证、文件、哈希（来自 manifest 和材料文件）、`paragraphs_loaded_by_the_skill`、`locator_type` 与说明 |
+| `sources` | 每篇：`source_id`、`label`、DOI、标题、作者、许可证、文件、哈希（来自 manifest 和材料文件）、`paragraph_ids_in_material`（材料文件里这篇的段落 ID 数，含表格行和图注）、`locator_type` 与说明 |
 | `nodes` | `id`（N0001…，不重排）、`type`、`name`、`aliases`、`scope`（concept 或 instance）、`papers`、`degree`、`evidence[]` |
 | `edges` | `id`（E0001…）、`subject`、`predicate`、`object` 及名称、`source_id`、`conditions`、`attribution`（author、cited 或 background）、`hedged`、`negated`、`evidence_strength`、`evidence[]`；可能有 `value`（关系涉及的数值结果）、`statement_type`（引言背景或设计意图）、`derived`（脚本按规则补的 `value_of` 边） |
 | `alignment` | `policy`、`merged[]`（`node_id`、`names`、`papers`、`basis[]`、`decided_by`、每篇一条证据）、`kept_separate[]`（`a`、`b`、`reason`、`decided_by`、两边的证据、互查词频）、`names_joined_inside_one_paper[]`（同一篇里并成一个节点的两个名称及依据） |

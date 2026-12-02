@@ -25,8 +25,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True  # the skill folder may be read-only and must stay as it was installed
 sys.path.insert(0, HERE)
 
-from kglib import VERSION, build as B, corpus, cues, draw, frag, output, query  # noqa: E402
+import kg_corpus as corpus  # noqa: E402
+import kg_corpus as frag  # noqa: E402
+import kg_graph as B  # noqa: E402
+import kg_graph as query  # noqa: E402
+import kg_output as draw  # noqa: E402
+import kg_output as output  # noqa: E402
+import kg_text as cues  # noqa: E402
 
+VERSION = "2.3.0"
 STATE = "state.json"
 PRE_START = 45
 LABELS = "ABCDEFGHJKLMNPQRSTUVWXYZ"

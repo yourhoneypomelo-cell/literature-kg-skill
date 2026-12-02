@@ -78,7 +78,10 @@ result.json、report.md、graph/、refused_lines.json
 ```
 SKILL.md                 Agent 读的说明
 scripts/kg.py            start / next / build / check 四个命令（仅用 Python 标准库）
-scripts/kglib/           corpus（读入）、frag（解析行）、build（核对与对齐）、query、output、draw、cues、textnorm
+scripts/kg_corpus.py     读入 case 与论文；解析片段行
+scripts/kg_graph.py      逐行核对、修复或拒收，跨篇对齐，执行查询
+scripts/kg_output.py     写 result.json、report.md 和 graph/
+scripts/kg_text.py       文本规范化与措辞线索（推测、引用、否定、升降）
 references/manual.md     无法运行 Python 时的手工流程
 references/result-fields.md
 examples/                一个可运行的两篇论文示例及输出节选
@@ -102,6 +105,14 @@ python3 scripts/kg.py check --work /tmp/kg-work --strict
 - 脚本能确认“这句话在原文里、名称和数字在这句话里”，不能确认关系的语义是否被正确理解；为此留了一次由 Agent 对照短引复查关系的步骤。
 - 措辞线索（推测、引他人工作、升降方向）以英文和中文的常见表达为主。
 - 常见单词同名的概念是否合并，取决于 Agent 是否给出依据；未给出时保持分开并写明原因。
+
+## 依赖、版本与维护
+
+- 版本 2.3.0（`scripts/kg.py` 中的 `VERSION`，也写入每份 `result.json` 的 `method.version`）。
+- 运行只需 Python 3.8 及以上的标准库，无需安装任何包，不联网。
+- 可选：有 `pdftotext` 时用它读 PDF 文本层；有 cairosvg、`rsvg-convert`、inkscape 或 ImageMagick 时用它们把 graph.svg 转成 PNG，否则用内置的纯 Python 渲染。缺少它们不影响图谱和 `result.json`。
+- 2.3.0 把脚本整理为 5 个平铺文件（行为与 2.2.0 相同），并把两篇中措辞相同的样品、数据集、条件记为“不合并”。2.2.0 起，Agent 写的跨篇合并若是宽窄不同的词（如 enhanced crystallinity 与 crystallinity），或与本篇已有的同名节点矛盾，脚本会拒绝合并并记录原因。
+- 维护：源码与历史版本在 `GITHUB_URL.txt` 指向的公开仓库，每个提交版本有对应的 git 标签；问题和改进请在该仓库提 issue。
 
 ## 许可
 

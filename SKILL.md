@@ -43,14 +43,14 @@ Q Which treatment gives the highest PCE in each paper? | compare power conversio
 ```
 
 - 一条 E 行同时声明两端和关系；写过的实体再出现时只写名称即可。`名称 (缩写)` 会自动记下缩写。
-- 类型：material method metric task result conclusion sample dataset condition instrument researcher concept。
-- 关系：uses applied_to measured_by has_result outperforms compared_with improves reduces causes supports contradicts part_of characterized_by has_condition；其他关系照原意写成 snake_case。方向为主语 → 宾语，outperforms 的主语是更好的一方；improves、reduces 的宾语是指标或性质，不是数值。
+- 类型：material method metric task result conclusion sample dataset condition instrument researcher concept。药物、疫苗、处理等干预写成 material 或 method；sample 只用于具体的样品、器件、受试组或人群。
+- 关系：uses applied_to measured_by has_result outperforms compared_with improves reduces causes supports contradicts part_of characterized_by has_condition；其他关系用原文的说法写成 snake_case（原文说 higher，就写 higher_in，不要换成 enriched_in）。方向为主语 → 宾语，outperforms 的主语是更好的一方；improves、reduces 的宾语是指标或性质，不是数值。
 - 查询：`neighbors 实体`、`relation 关系,关系 [of 实体]`、`compare 实体或指标`、`path a -> b`、`type 类型`、`shared`、`conflicts`、`search 词`。
 - 状态：answered partial not_reported undetermined conflicting（不写则由脚本判定）。
 
 ## 规则
 
-- 准确比数量重要：一条方向或对象写错的关系比少写一条更糟。引用号指向**说出这件事的那一句**：句子里要同时出现两端（名称、别名或数值）并表达这个关系及其方向；主语写这句话真正在说的那个东西（是材料就写材料，不要写成用了它的器件）。只是同段共现、或要靠推断才成立的，不写。
+- 准确比数量重要：一条方向或对象写错的关系比少写一条更糟。引用号指向**说出这件事的那一句**：句子里要同时出现两端（名称、别名或数值）并表达这个关系及其方向；主语写这句话真正在说的那个东西（是材料就写材料，不要写成用了它的器件；“把 X 加入 Y 后，Y 的某性质提高”的主语是加了 X 的 Y，如 SnO2/phosphorene，不是 X 本身）。只是同段共现、或要靠推断才成立的，不写。
 - 名称用论文自己的写法，同一对象全篇只用一个名称（`next` 会列出本篇已用的名称，沿用它们）；不同的对照组、样品、器件分别命名（如 control film 与 control device），不要都叫 control。原句用别的说法指代已写过的对象时（如 the untreated film），仍用已有的名称，脚本会把两句都引上。result 的名称写“指标 数值 (对象)”，名称里的每个数字都要在那一句里。
 - 具体的样品、器件、队列、数据集、数值结果、实验条件写成 sample、dataset、result、condition：它们只属于本篇，永不跨篇合并。材料、方法、指标、任务、仪器是概念，同名时脚本自动合并并记录依据。
 - 跨篇合并要有依据：多词的同名术语脚本自动合并并记录依据；单个常见词（如 bandgap、stability）同名时不自动合并，由你用 `M same`（写明依据）或 `M different`（写明区别）决定。`M same` 也用于写法不同的同一概念，以及同一篇里指同一对象的两个名称（脚本并成一个节点）。M 行里写节点名称或论文原词；还不是节点的名称，脚本会到原文里找。不要强行合并，也不要把两篇的数值或条件合成一个结论。
