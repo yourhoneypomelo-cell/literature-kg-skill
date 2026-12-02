@@ -1,0 +1,15 @@
+{
+ "case_id": "example-minimal-01",
+ "doi": "10.3390/nano16181189",
+ "title": "Solvent-Regulated Surface Passivation for Efficient and Stable Inverted Perovskite Solar Cells",
+ "task": "Build one evidence-bound knowledge graph over both papers and run at least 3 queries.",
+ "output_contract": {
+  "case_id": "case identifier",
+  "status": "success | partial | failed with reasons",
+  "nodes": "entities with source_id, paragraph_id and verbatim quote",
+  "edges": "relations with type, direction, conditions and evidence",
+  "alignment_decisions": "cross-paper merges with basis and non-merges",
+  "queries": "at least 3 executed queries with result subgraph and evidence",
+  "uncertainties": "not reported, undetermined, conflicts"
+ }
+}

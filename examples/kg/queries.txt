@@ -1,0 +1,13 @@
+# EXAMPLE alignment, conflict, not-reported and query lines (illustration only)
+M same | isopropanol | isopropyl alcohol | two names of propan-2-ol; both papers abbreviate it IPA and use it as a processing solvent
+M different | phenethylammonium iodide | n-phenylethylammonium bromide | iodide and bromide salts are different compounds; only the PEA+ cation is shared
+M different | storage stability | light-soaking stability test | dark shelf storage in A, illumination at fixed voltage in B
+M different | inverted perovskite solar cells | perovskite solar cells | A studies the inverted (p-i-n) subclass; the broader term is not merged with it
+M same | 2P-1G device | 2P-1G configuration | paper B uses both words for the cells that carry the 2P-1G passivation layer
+C the abstract speaks of short-term storage stability, the test is dark storage of unencapsulated devices, not operation | A:abs-p1.7 | A:s3-p13.1
+X A | operational (maximum power point tracking) stability | only dark storage for 168 h is reported (A:s3-p13.1)
+X B | long-term MPP tracking | light soaking with the voltage fixed at the initial VMPP is reported, not tracking (B:s3-p2.9)
+Q Which treatment or passivation strategy gives the highest PCE in each paper, and under which conditions? | compare power conversion efficiency | A: the PEAI–IPA device, 21.92% in the forward scan (A:s3-p10.4); B: the 2P-1G dual-cation device, 25.11% (B:s3-p1.8). Different device stacks and conditions, not pooled.
+Q Which concepts are shared by the two papers, and which similar terms must be kept apart? | shared | Shared: power conversion efficiency, X-ray diffraction and the solvent isopropanol (A:abs-p1.2; B:s2-p1.18). Kept apart: PEAI and n-PEABr, storage stability and the light-soaking test, inverted and general perovskite solar cells.
+Q How does the processing solvent affect PbI2 formation and stability in the first paper? | search PbI2 | IPA-mediated PEAI treatment promotes PbI2-rich regions (A:s3-p4.7); n-BuOH gives a weaker PbI2 reflection, which the authors only suggest preserves the phase (A:s3-p4.8); after 168 h of dark storage PEAI–n-BuOH keeps 82% of its PCE and the Control 77% (A:s3-p13.5; A:s3-p13.3). | partial
+Q Does either paper report operational (maximum power point tracking) stability? | search stability | Neither reports MPP tracking: A reports dark storage only (A:s3-p13.1); B reports light soaking at a fixed voltage (B:s3-p2.9). | not_reported

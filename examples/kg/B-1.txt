@@ -1,0 +1,15 @@
+# EXAMPLE fragment for paper B of examples/input (illustration only, not an official case result)
+E method: dual-cation passivation layer | uses | material: guanidinium bromide (GuaBr) | B:abs-p1.3
+E method: dual-cation passivation layer | uses | material: n-phenylethylammonium bromide (n-PEABr) | B:abs-p1.3
+E method: dual-cation passivation layer | has_result | result: PCE 25.11% (dual-cation passivation) | B:abs-p1.4
+E sample: 2P-1G device | outperforms | sample: 1P-1G cells | B:s3-p1.2 | PCE
+E sample: 2P-1G device | has_result | result: PCE 25.11% (2P-1G) | B:s3-p1.8
+E sample: control cell | has_result | result: PCE 21.37% (control cell) | B:s2-p1.37
+E sample: 2P-1G configuration | has_result | result: average VOC 1.23 V (2P-1G) | B:s3-p1.10
+N metric | power conversion efficiency | PCE | B:abs-p1.4
+N metric | open-circuit voltage | VOC | B:s3-p1.10
+N instrument | X-ray diffraction | | B:s4-p1.5
+N material | isopropyl alcohol | IPA | B:s2-p1.18 | cited
+E sample: 2P-1G device | characterized_by | method: light-soaking stability test | B:s3-p2.9 | continuous 1-sun illumination, nitrogen, voltage fixed at the initial VMPP
+N condition | ambient atmosphere with approximately 80% relative humidity over 25 days | | B:s3-p2.11
+N task | perovskite solar cells | PSCs | B:s2-p1.1
