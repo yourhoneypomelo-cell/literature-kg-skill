@@ -1,23 +1,23 @@
-# 示例
+# 示例（仅为演示，不是正式案例结果）
 
-本目录是一个可以直接运行的小例子，只用于演示，不是官方案例，也不是参考答案。
-
-| 路径 | 内容 |
-| --- | --- |
-| `input/` | 一个案例的输入：`task.md`、`case.json`、`corpus-manifest.json` 和两篇开放获取论文的段落文本（带段落号） |
-| `kg/A-1.txt`、`kg/B-1.txt` | Agent 读完论文后写的片段行（实体和关系）。其中有两行是故意写错的，用来演示脚本拒收：一个原文没有的材料，一个不在所引句子里的数值 |
-| `kg/queries.txt` | 对齐（M）、冲突（C）、未报告（X）和查询（Q）行 |
-| `expected-result-excerpt.json` | 用上述文件构建出的 `result.json` 的节选（每个部分只留一项） |
-
-运行：
+最小调用流程，输入可用任意符合题目格式的目录（含 case.json、corpus-manifest.json 和每篇论文的 JSON 段落文件）：
 
 ```
-python3 scripts/kg.py start --input examples/input --work /tmp/kg-work --out /tmp/kg-out
-cp examples/kg/*.txt /tmp/kg-work/kg/
-python3 scripts/kg.py build --work /tmp/kg-work
-python3 scripts/kg.py check --work /tmp/kg-work --strict
+python3 scripts/kgcheck.py inventory --input <输入目录> --work /tmp/kg-work --out /tmp/kg-out
+# 写 /tmp/kg-work/parts/paper-A-1.json，例如：
+# {"nodes": [{"id": "A-n1", "type": "material", "name": "potassium chloride", "aliases": ["KCl"],
+#             "paper": "paper-A", "paragraph_id": "abs-p1", "quote": "<该段中的一句原文>"}],
+#  "edges": []}
+python3 scripts/kgcheck.py build --work /tmp/kg-work --out /tmp/kg-out
 ```
 
-预期：`BUILD` 行显示 status success、37 个节点、30 条边、4 个查询；`LINES` 行显示 2 行被拒收；`SELF-CHECK 9 of 9 passed`；`check` 输出 `CHECK passed`。`/tmp/kg-out` 下有 `result.json`、`report.md`、`refused_lines.json` 和 `graph/`。
+示意输出（示例）：
 
-正式运行时不需要复制片段文件：按 `SKILL.md` 的流程，由 `kg.py next` 逐段给出原文，Agent 逐段写片段。
+```
+kgcheck build 1 for <case_id>: 2 papers, 1 nodes, 0 edges, 0 merged, 0 kept apart, 0 conflicts, 0 queries
+quotes: 1 of 1 verbatim; repairs: 0
+DEFECTS (1) - fix each one in the part file named, then run build again:
+  1. [queries] findings.json: 0 queries; write at least 3 ... (expected until findings.json is written)
+```
+
+`/tmp/kg-out/result.json` 此时为 partial，`status_reason` 写明缺少的部分。记录格式见 `../references/schema.md`。
